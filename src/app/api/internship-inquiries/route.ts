@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { parseParams, created, serverError } from "@/lib/api-helpers";
 import { internshipInquirySchema, PROGRAM_TYPE_LABELS } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
@@ -51,8 +51,6 @@ export async function POST(request: Request) {
       return created({ ok: true, spam: true });
     }
 
-    const settings = await getSiteSettings();
-
     const inquiry = await prisma.internshipInquiry.create({
       data: {
         name: parsed.data.name,
@@ -75,41 +73,48 @@ export async function POST(request: Request) {
       ? PROGRAM_TYPE_LABELS[parsed.data.programType as keyof typeof PROGRAM_TYPE_LABELS] ??
         parsed.data.programType
       : "Programme application";
+    const createdAt = new Date();
+    const lead = {
+      name: parsed.data.name,
+      email: parsed.data.email,
+      phone: parsed.data.phone,
+      service: programLabel,
+      type: "internship" as const,
+      createdAt,
+      message: parsed.data.message,
+      extra: {
+        Country: parsed.data.country,
+        University: parsed.data.university,
+        "Field of study": parsed.data.fieldOfStudy,
+        Programme: programLabel,
+        "Preferred start": parsed.data.preferredStartDate,
+        Duration: parsed.data.duration,
+        Experience: parsed.data.experience,
+        "Areas of interest": parsed.data.areasOfInterest,
+      },
+    };
 
-    await notifyAdmins({
-      type: "inquiry",
-      title: `New ${programLabel.toLowerCase()} application from ${parsed.data.name}`,
-      message: [parsed.data.university, parsed.data.fieldOfStudy].filter(Boolean).join(" — ") || programLabel,
-      link: `/admin/internship-inquiries`,
+    after(async () => {
+      try {
+        await notifyAdmins({
+          type: "inquiry",
+          title: `New ${programLabel.toLowerCase()} application from ${lead.name}`,
+          message: [parsed.data.university, parsed.data.fieldOfStudy].filter(Boolean).join(" — ") || programLabel,
+          link: `/admin/internship-inquiries`,
+        });
+      } catch (err) {
+        logger.warn("Failed to create admin notification for internship inquiry", { error: String(err) });
+      }
+
+      try {
+        const settings = await getSiteSettings();
+        await notifyAdminOfLead(lead, settings.adminEmail);
+        await sendLeadConfirmation(parsed.data.email, "internship");
+      } catch (err) {
+        // non-critical
+        logger.warn("Failed to send internship inquiry emails", { error: String(err) });
+      }
     });
-
-    try {
-      await notifyAdminOfLead(
-        {
-          name: parsed.data.name,
-          email: parsed.data.email,
-          phone: parsed.data.phone,
-          service: programLabel,
-          type: "internship",
-          createdAt: new Date(),
-          message: parsed.data.message,
-          extra: {
-            Country: parsed.data.country,
-            University: parsed.data.university,
-            "Field of study": parsed.data.fieldOfStudy,
-            Programme: programLabel,
-            "Preferred start": parsed.data.preferredStartDate,
-            Duration: parsed.data.duration,
-            Experience: parsed.data.experience,
-            "Areas of interest": parsed.data.areasOfInterest,
-          },
-        },
-        settings.adminEmail
-      );
-      await sendLeadConfirmation(parsed.data.email, "internship");
-    } catch {
-      // non-critical
-    }
 
     return created(inquiry);
   } catch (error) {

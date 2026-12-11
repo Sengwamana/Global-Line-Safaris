@@ -31,6 +31,13 @@ export const CONTENT_TAGS = {
   tripInquiries: ["trip-inquiries"],
 } as const;
 
+type CachedFn<T> = () => Promise<T>;
+
+function cached<T>(key: string, loader: () => Promise<T>, tags: readonly string[]): CachedFn<T> {
+  return unstable_cache(loader, [key], { revalidate: 60, tags: [...tags] });
+}
+
+
 function parseJsonArray<T>(raw: string | null | undefined, fallback: T[] = []): T[] {
   if (!raw) return fallback;
   try {
@@ -102,9 +109,7 @@ async function loadServiceCategories(): Promise<ServiceCategory[]> {
   }));
 }
 
-export function getServiceCategories() {
-  return cached("serviceCategories", loadServiceCategories, CONTENT_TAGS.services)();
-}
+export const getServiceCategories = cached("serviceCategories", loadServiceCategories, CONTENT_TAGS.services);
 
 async function loadServiceCategory(slug: string): Promise<ServiceCategory | null> {
   const dbCat = await prisma.serviceCategory.findUnique({
@@ -153,9 +158,7 @@ async function loadServiceHighlights(): Promise<Array<{ title: string; descripti
   return [];
 }
 
-export function getServiceHighlights() {
-  return cached("serviceHighlights", loadServiceHighlights, CONTENT_TAGS.services)();
-}
+export const getServiceHighlights = cached("serviceHighlights", loadServiceHighlights, CONTENT_TAGS.services);
 
 // ---------------------------------------------------------------------------
 // Team
@@ -194,9 +197,7 @@ async function loadTeam(): Promise<{ founder: TeamMember; members: TeamMember[] 
   return { founder, members };
 }
 
-export function getTeam() {
-  return cached("team", loadTeam, CONTENT_TAGS.team)();
-}
+export const getTeam = cached("team", loadTeam, CONTENT_TAGS.team);
 
 // ---------------------------------------------------------------------------
 // FAQs
@@ -215,9 +216,7 @@ async function loadFaqs(): Promise<FaqItem[]> {
   }));
 }
 
-export function getFaqs() {
-  return cached("faqs", loadFaqs, CONTENT_TAGS.faqs)();
-}
+export const getFaqs = cached("faqs", loadFaqs, CONTENT_TAGS.faqs);
 
 // ---------------------------------------------------------------------------
 // Industries
@@ -247,9 +246,7 @@ async function loadIndustries(): Promise<{ industries: Industry[]; whoWeServe: W
   return { industries, whoWeServe };
 }
 
-export function getIndustries() {
-  return cached("industries", loadIndustries, CONTENT_TAGS.industries)();
-}
+export const getIndustries = cached("industries", loadIndustries, CONTENT_TAGS.industries);
 
 // ---------------------------------------------------------------------------
 // Homepage sections
@@ -287,9 +284,7 @@ async function loadHomepageContent(): Promise<HomepageContent> {
   };
 }
 
-export function getHomepageContent() {
-  return cached("homepage", loadHomepageContent, CONTENT_TAGS.homepage)();
-}
+export const getHomepageContent = cached("homepage", loadHomepageContent, CONTENT_TAGS.homepage);
 
 // ---------------------------------------------------------------------------
 // Site images (editable via admin)
@@ -328,9 +323,7 @@ async function loadSiteImages(): Promise<{
   };
 }
 
-export function getSiteImages() {
-  return cached("siteImages", loadSiteImages, CONTENT_TAGS.media)();
-}
+export const getSiteImages = cached("siteImages", loadSiteImages, CONTENT_TAGS.media);
 
 // ---------------------------------------------------------------------------
 // Site settings
@@ -377,9 +370,7 @@ async function loadSiteSettings(): Promise<SiteSettings> {
   };
 }
 
-export function getSiteSettings() {
-  return cached("siteSettings", loadSiteSettings, CONTENT_TAGS.settings)();
-}
+export const getSiteSettings = cached("siteSettings", loadSiteSettings, CONTENT_TAGS.settings);
 
 // ---------------------------------------------------------------------------
 // Tourism: destinations & packages
@@ -411,9 +402,7 @@ async function loadDestinations(): Promise<import("@/lib/content/types").Destina
   return rows.map(mapDestination);
 }
 
-export function getDestinations() {
-  return cached("destinations", loadDestinations, CONTENT_TAGS.destinations)();
-}
+export const getDestinations = cached("destinations", loadDestinations, CONTENT_TAGS.destinations);
 
 async function loadDestination(slug: string): Promise<import("@/lib/content/types").Destination | null> {
   const row = await prisma.destination.findUnique({
@@ -461,9 +450,7 @@ async function loadTourPackages(): Promise<import("@/lib/content/types").TourPac
   return rows.map(mapPackage);
 }
 
-export function getTourPackages() {
-  return cached("tourPackages", loadTourPackages, CONTENT_TAGS.packages)();
-}
+export const getTourPackages = cached("tourPackages", loadTourPackages, CONTENT_TAGS.packages);
 
 async function loadTourPackage(slug: string): Promise<import("@/lib/content/types").TourPackage | null> {
   const row = await prisma.tourPackage.findUnique({ where: { slug } });
@@ -507,9 +494,7 @@ async function loadBlogPosts(): Promise<BlogPost[]> {
   return rows.map(mapBlogPost);
 }
 
-export function getBlogPosts() {
-  return cached("blogPosts", loadBlogPosts, CONTENT_TAGS.blog)();
-}
+export const getBlogPosts = cached("blogPosts", loadBlogPosts, CONTENT_TAGS.blog);
 
 async function loadBlogPost(slug: string): Promise<BlogPost | null> {
   const row = await prisma.blogPost.findUnique({ where: { slug } });
@@ -528,6 +513,14 @@ async function loadGalleryImages(): Promise<
   const rows = await prisma.media.findMany({
     where: { mimeType: { startsWith: "image/" } },
     orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      url: true,
+      alt: true,
+      title: true,
+      width: true,
+      height: true,
+    },
   });
   return rows.map((m) => ({
     id: m.id,
@@ -538,9 +531,7 @@ async function loadGalleryImages(): Promise<
   }));
 }
 
-export function getGalleryImages() {
-  return cached("galleryImages", loadGalleryImages, CONTENT_TAGS.media)();
-}
+export const getGalleryImages = cached("galleryImages", loadGalleryImages, CONTENT_TAGS.media);
 
 // SEO metadata for a page (seeded from /admin/seo)
 export function getSeoSetting(pageKey: string): Promise<{
@@ -611,12 +602,3 @@ async function getCachedSeoSetting(pageKey: string) {
   )();
 }
 
-// ---------------------------------------------------------------------------
-// Cached helper
-// ---------------------------------------------------------------------------
-
-type CachedFn<T> = () => Promise<T>;
-
-function cached<T>(key: string, loader: () => Promise<T>, tags: readonly string[]): CachedFn<T> {
-  return unstable_cache(loader, [key], { revalidate: 60, tags: [...tags] });
-}

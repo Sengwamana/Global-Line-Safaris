@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { parseParams, created, ok, serverError } from "@/lib/api-helpers";
 import { newsletterSchema } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
         where: { email },
         data: { active: true },
       });
-      await sendNewsletterEmails(email, "reactivated");
+      after(() => sendNewsletterEmails(email, "reactivated"));
       return ok({ ok: true, message: "Welcome back! Your subscription has been reactivated." });
     }
 
@@ -69,13 +69,18 @@ export async function POST(request: Request) {
       data: { email, active: true },
     });
 
-    await notifyAdmins({
-      type: "subscriber",
-      title: `New newsletter subscriber`,
-      message: email,
+    after(async () => {
+      try {
+        await notifyAdmins({
+          type: "subscriber",
+          title: `New newsletter subscriber`,
+          message: email,
+        });
+      } catch (err) {
+        logger.warn("Failed to create admin notification for newsletter", { error: String(err) });
+      }
+      await sendNewsletterEmails(email, "subscribed");
     });
-
-    await sendNewsletterEmails(email, "subscribed");
 
     return created({ ok: true, subscriber: { id: subscriber.id, email: subscriber.email } });
   } catch (error) {

@@ -6,6 +6,8 @@ import { CTASection } from "@/domains/home/components/CTASection";
 import { PageHero } from "@/components/shared/PageHero";
 import { ShieldCheck, Lock, Eye, FileText, CheckCircle2 } from "lucide-react";
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata("privacy-policy", {
     title: "Privacy Policy",

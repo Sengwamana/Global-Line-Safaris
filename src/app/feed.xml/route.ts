@@ -1,7 +1,7 @@
 import { getBlogPosts } from "@/lib/content/service.server";
 import { siteConfig } from "@/lib/site";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 function escapeXml(value: string): string {
   return value

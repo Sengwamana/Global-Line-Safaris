@@ -12,6 +12,8 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
+export const revalidate = 3600;
+
 export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata("terms", {
     title: "Terms & Booking Conditions",

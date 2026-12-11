@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { getServiceCategories, getDestinations, getTourPackages, getBlogPosts } from "@/lib/content/service.server";
 import { siteConfig } from "@/lib/site";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteConfig.siteUrl.replace(/\/$/, "");
@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { route: "/blog", priority: 0.7 },
     { route: "/plan-your-trip", priority: 0.8 },
     { route: "/mission-and-values", priority: 0.5 },
+    { route: "/training", priority: 0.5 },
   ].map(({ route, priority }) => ({
     url: `${base}${route}`,
     lastModified: now,

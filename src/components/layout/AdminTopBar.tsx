@@ -20,7 +20,7 @@ interface NotificationItem {
   createdAt: string;
 }
 
-const POLL_INTERVAL_MS = 60_000;
+const POLL_INTERVAL_MS = 120_000;
 
 function timeAgo(value: string): string {
   const seconds = Math.floor((Date.now() - new Date(value).getTime()) / 1000);
@@ -63,10 +63,40 @@ export function AdminTopBar({ user }: { user: { name?: string | null; email?: st
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadNotifications();
-    const id = window.setInterval(loadNotifications, POLL_INTERVAL_MS);
-    return () => window.clearInterval(id);
+    let id: number | undefined;
+
+    const tick = () => {
+      void loadNotifications();
+    };
+
+    const stop = () => {
+      if (id !== undefined) {
+        window.clearInterval(id);
+        id = undefined;
+      }
+    };
+
+    const start = () => {
+      if (document.visibilityState !== "visible") return;
+      tick();
+      id = window.setInterval(tick, POLL_INTERVAL_MS);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        stop();
+        start();
+      } else {
+        stop();
+      }
+    };
+
+    start();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [loadNotifications]);
 
   useEffect(() => {

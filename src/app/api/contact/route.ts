@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { parseParams, created, serverError } from "@/lib/api-helpers";
 import { contactSchema } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
@@ -36,8 +36,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const settings = await getSiteSettings();
-
     const inquiry = await prisma.inquiry.create({
       data: {
         name: parsed.data.name,
@@ -51,29 +49,39 @@ export async function POST(request: Request) {
       },
     });
 
-    await notifyAdmins({
-      type: "inquiry",
-      title: `New inquiry from ${parsed.data.name}`,
+    const createdAt = new Date();
+    const lead = {
+      name: parsed.data.name,
+      email: parsed.data.email,
+      phone: parsed.data.phone,
+      company: parsed.data.company,
+      service: parsed.data.service,
+      type: "inquiry" as const,
+      createdAt,
       message: parsed.data.message,
-      link: `/admin/inquiries/${inquiry.id}`,
-    });
+    };
 
-    try {
-      const data = {
-        name: parsed.data.name,
-        email: parsed.data.email,
-        phone: parsed.data.phone,
-        company: parsed.data.company,
-        service: parsed.data.service,
-        type: "inquiry" as const,
-        createdAt: new Date(),
-        message: parsed.data.message,
-      };
-      await notifyAdminOfLead(data, settings.adminEmail);
-      await sendLeadConfirmation(parsed.data.email, "inquiry");
-    } catch {
-      // non-critical
-    }
+    after(async () => {
+      try {
+        await notifyAdmins({
+          type: "inquiry",
+          title: `New inquiry from ${lead.name}`,
+          message: lead.message,
+          link: `/admin/inquiries/${inquiry.id}`,
+        });
+      } catch (err) {
+        logger.warn("Failed to create admin notification for contact inquiry", { error: String(err) });
+      }
+
+      try {
+        const settings = await getSiteSettings();
+        await notifyAdminOfLead(lead, settings.adminEmail);
+        await sendLeadConfirmation(lead.email, "inquiry");
+      } catch (err) {
+        // non-critical
+        logger.warn("Failed to send contact inquiry emails", { error: String(err) });
+      }
+    });
 
     return created(inquiry);
   } catch (error) {

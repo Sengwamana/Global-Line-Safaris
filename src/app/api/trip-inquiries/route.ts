@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { parseParams, created, serverError } from "@/lib/api-helpers";
 import { tripInquirySchema } from "@/lib/validation";
 import { prisma } from "@/lib/prisma";
@@ -51,8 +51,6 @@ export async function POST(request: Request) {
       return created({ ok: true, spam: true });
     }
 
-    const settings = await getSiteSettings();
-
     const inquiry = await prisma.tripInquiry.create({
       data: {
         name: parsed.data.name,
@@ -70,38 +68,48 @@ export async function POST(request: Request) {
       },
     });
 
-    await notifyAdmins({
-      type: "inquiry",
-      title: `New trip request from ${parsed.data.name}`,
-      message: parsed.data.preferredPackage ?? parsed.data.destination ?? "General trip inquiry",
-      link: `/admin/trip-inquiries`,
-    });
+    const createdAt = new Date();
+    const lead = {
+      name: parsed.data.name,
+      email: parsed.data.email,
+      phone: parsed.data.phone,
+      service: parsed.data.preferredPackage ?? "Trip planning",
+      type: "inquiry" as const,
+      createdAt,
+      message: parsed.data.message,
+      extra: {
+        Country: parsed.data.country,
+        Destination: parsed.data.destination,
+        "Travel date": parsed.data.travelDate,
+        Duration: parsed.data.duration,
+        Travelers: parsed.data.travelers,
+        Budget: parsed.data.budget,
+      },
+    };
+    const adminTitle = `New trip request from ${parsed.data.name}`;
+    const adminMessage = parsed.data.preferredPackage ?? parsed.data.destination ?? "General trip inquiry";
 
-    try {
-      await notifyAdminOfLead(
-        {
-          name: parsed.data.name,
-          email: parsed.data.email,
-          phone: parsed.data.phone,
-          service: parsed.data.preferredPackage ?? "Trip planning",
+    after(async () => {
+      try {
+        await notifyAdmins({
           type: "inquiry",
-          createdAt: new Date(),
-          message: parsed.data.message,
-          extra: {
-            Country: parsed.data.country,
-            Destination: parsed.data.destination,
-            "Travel date": parsed.data.travelDate,
-            Duration: parsed.data.duration,
-            Travelers: parsed.data.travelers,
-            Budget: parsed.data.budget,
-          },
-        },
-        settings.adminEmail
-      );
-      await sendLeadConfirmation(parsed.data.email, "inquiry");
-    } catch {
-      // non-critical
-    }
+          title: adminTitle,
+          message: adminMessage,
+          link: `/admin/trip-inquiries`,
+        });
+      } catch (err) {
+        logger.warn("Failed to create admin notification for trip inquiry", { error: String(err) });
+      }
+
+      try {
+        const settings = await getSiteSettings();
+        await notifyAdminOfLead(lead, settings.adminEmail);
+        await sendLeadConfirmation(parsed.data.email, "inquiry");
+      } catch (err) {
+        // non-critical
+        logger.warn("Failed to send trip inquiry emails", { error: String(err) });
+      }
+    });
 
     return created(inquiry);
   } catch (error) {

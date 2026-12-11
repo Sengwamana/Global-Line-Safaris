@@ -4,7 +4,7 @@ import { ServiceCard } from "@/domains/services/components/ServiceCard";
 import { CTASection } from "@/domains/home/components/CTASection";
 import { buildPageMetadata, getServiceCategories } from "@/lib/content/service.server";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata('services', {
