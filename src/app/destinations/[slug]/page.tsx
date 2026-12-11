@@ -42,13 +42,32 @@ export async function generateMetadata({ params }: DestinationPageProps) {
   const { slug } = await params;
   const destination = await getDestination(slug);
   if (!destination) return { title: "Destination Not Found" };
+
+  const title = destination.seoTitle || destination.name;
+  const description =
+    destination.seoDescription ??
+    destination.shortDescription ??
+    `Discover ${destination.name} in Rwanda with Global Line Safaris.`;
+  const url = `/destinations/${destination.slug}`;
+  const image = destination.image || undefined;
+
   return {
-    title: destination.seoTitle || destination.name,
-    description:
-      destination.seoDescription ??
-      destination.shortDescription ??
-      `Discover ${destination.name} in Rwanda with Global Line Safaris.`,
-    alternates: { canonical: `/destinations/${destination.slug}` },
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title,
+      description,
+      url,
+      type: "article",
+      ...(image ? { images: [{ url: image, alt: destination.name }] } : {}),
+    },
+    twitter: {
+      card: "summary_large_image" as const,
+      title,
+      description,
+      ...(image ? { images: [image] } : {}),
+    },
   };
 }
 
@@ -177,6 +196,7 @@ export default async function DestinationDetailPage({ params }: DestinationPageP
 
   const gettingThere = categoryGettingThere[destination.category ?? ""] ?? "We arrange all transfers from Kigali with private 4x4 vehicles and experienced driver-guides.";
 
+  const baseUrl = siteConfig.siteUrl.replace(/\/$/, "");
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "TouristAttraction",
@@ -185,9 +205,10 @@ export default async function DestinationDetailPage({ params }: DestinationPageP
       destination.seoDescription ??
       destination.shortDescription ??
       `Discover ${destination.name} in Rwanda with Global Line Safaris.`,
-    url: `${siteConfig.siteUrl.replace(/\/$/, "")}/destinations/${destination.slug}`,
+    url: `${baseUrl}/destinations/${destination.slug}`,
     image: destination.image || undefined,
-    location: destination.location ? { "@type": "Place", name: destination.location } : undefined,
+    ...(destination.location ? { address: { "@type": "PostalAddress", addressLocality: destination.location, addressCountry: "RW" } } : {}),
+    touristType: ["Safari travelers", "Adventure travelers", "Nature lovers"],
     provider: {
       "@type": "TravelAgency",
       name: siteConfig.name,
@@ -196,9 +217,20 @@ export default async function DestinationDetailPage({ params }: DestinationPageP
     },
   };
 
+  const breadcrumbData = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${baseUrl}/` },
+      { "@type": "ListItem", position: 2, name: "Destinations", item: `${baseUrl}/destinations` },
+      { "@type": "ListItem", position: 3, name: destination.name, item: `${baseUrl}/destinations/${destination.slug}` },
+    ],
+  };
+
   return (
     <div className="overflow-x-hidden">
       <JsonLd data={structuredData} />
+      <JsonLd data={breadcrumbData} />
       <PageHero
         eyebrow="Destination"
         title={destination.name}

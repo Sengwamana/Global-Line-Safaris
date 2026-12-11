@@ -7,6 +7,10 @@ export const metadata = {
   alternates: {
     canonical: "/plan-your-trip",
   },
+  robots: {
+    index: false,
+    follow: true,
+  },
 };
 
 export default function BookPage() {

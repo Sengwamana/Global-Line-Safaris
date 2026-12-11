@@ -35,7 +35,7 @@ export const siteConfig = {
     "Hello Global Line Safaris, I would like to learn more about your safari and tour packages.",
   location: "KG 7 Ave, Kigali, Rwanda",
   hours: "Monday – Friday, 9:00 AM – 5:00 PM",
-  siteUrl: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+  siteUrl: process.env.NEXT_PUBLIC_APP_URL || "https://globallinesafaris.rw",
   bookOnlineUrl: "/plan-your-trip",
   socialLinks: [
     { label: "Facebook", href: "https://facebook.com/globallinesafaris" },

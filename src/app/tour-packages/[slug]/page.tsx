@@ -38,13 +38,32 @@ export async function generateMetadata({ params }: PackagePageProps) {
   const { slug } = await params;
   const pkg = await getTourPackage(slug);
   if (!pkg) return { title: "Tour Package Not Found" };
+
+  const title = pkg.seoTitle || pkg.title;
+  const description =
+    pkg.seoDescription ??
+    pkg.overview?.slice(0, 160) ??
+    `Book ${pkg.title} with Global Line Safaris.`;
+  const url = `/tour-packages/${pkg.slug}`;
+  const image = pkg.image || undefined;
+
   return {
-    title: pkg.seoTitle || pkg.title,
-    description:
-      pkg.seoDescription ??
-      pkg.overview?.slice(0, 160) ??
-      `Book ${pkg.title} with Global Line Safaris.`,
-    alternates: { canonical: `/tour-packages/${pkg.slug}` },
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title,
+      description,
+      url,
+      type: "article",
+      ...(image ? { images: [{ url: image, alt: pkg.title }] } : {}),
+    },
+    twitter: {
+      card: "summary_large_image" as const,
+      title,
+      description,
+      ...(image ? { images: [image] } : {}),
+    },
   };
 }
 
@@ -72,7 +91,8 @@ export default async function TourPackageDetailPage({ params }: PackagePageProps
     { icon: CalendarDays, label: "Trip Type", value: "Private / Tailor-made" },
   ].filter(Boolean) as Array<{ icon: React.ElementType; label: string; value: string }>;
 
-  const packageUrl = `${siteConfig.siteUrl.replace(/\/$/, "")}/tour-packages/${pkg.slug}`;
+  const baseUrl = siteConfig.siteUrl.replace(/\/$/, "");
+  const packageUrl = `${baseUrl}/tour-packages/${pkg.slug}`;
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "TouristTrip",
@@ -80,7 +100,7 @@ export default async function TourPackageDetailPage({ params }: PackagePageProps
     description: pkg.overview || pkg.seoDescription || `Book ${pkg.title} with Global Line Safaris.`,
     url: packageUrl,
     image: pkg.image || undefined,
-    duration: pkg.duration || undefined,
+    touristType: ["Safari travelers", "Adventure travelers", "Couples", "Families"],
     provider: {
       "@type": "TravelAgency",
       name: siteConfig.name,
@@ -98,16 +118,33 @@ export default async function TourPackageDetailPage({ params }: PackagePageProps
           },
         }
       : {}),
-    itinerary: itinerary.map((day, i) => ({
-      "@type": "TouristTrip",
-      name: day.heading || `Day ${i + 1}`,
-      description: day.body || undefined,
-    })),
+    ...(itinerary.length > 0
+      ? {
+          itinerary: itinerary.map((day, i) => ({
+            "@type": "TouristTrip",
+            name: day.heading || `Day ${i + 1}`,
+            description: day.body || undefined,
+          })),
+        }
+      : pkg.location
+        ? { itinerary: { "@type": "Place", name: pkg.location } }
+        : {}),
+  };
+
+  const breadcrumbData = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${baseUrl}/` },
+      { "@type": "ListItem", position: 2, name: "Tour Packages", item: `${baseUrl}/tour-packages` },
+      { "@type": "ListItem", position: 3, name: pkg.title, item: packageUrl },
+    ],
   };
 
   return (
     <div className="overflow-x-hidden">
       <JsonLd data={structuredData} />
+      <JsonLd data={breadcrumbData} />
       <PageHero
         eyebrow="Tour Package"
         title={pkg.title}

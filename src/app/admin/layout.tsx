@@ -1,5 +1,17 @@
+import type { Metadata } from "next";
 import { auth } from "@/lib/auth";
 import { AdminLayoutClient } from "@/components/layout/AdminLayoutClient";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+    googleBot: {
+      index: false,
+      follow: false,
+    },
+  },
+};
 
 /**
  * Common admin layout. Wraps ALL admin routes including login.
