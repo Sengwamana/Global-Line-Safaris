@@ -414,19 +414,21 @@ function MobileNavItem({
 
       {hasChildren && (
         <div className={`mobile-nav-sub${open ? " open" : ""}`}>
-          {children.map((child) => (
-            <Link
-              key={child.href}
-              href={child.href}
-              className={`mobile-nav-sublink${
-                matched?.href === child.href ? " active" : ""
-              }`}
-              onClick={onNavigate}
-              aria-current={matched?.href === child.href ? "page" : undefined}
-            >
-              {child.label}
-            </Link>
-          ))}
+          <div>
+            {children.map((child) => (
+              <Link
+                key={child.href}
+                href={child.href}
+                className={`mobile-nav-sublink${
+                  matched?.href === child.href ? " active" : ""
+                }`}
+                onClick={onNavigate}
+                aria-current={matched?.href === child.href ? "page" : undefined}
+              >
+                {child.label}
+              </Link>
+            ))}
+          </div>
         </div>
       )}
     </div>
