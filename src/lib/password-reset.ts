@@ -46,7 +46,10 @@ function canRequestReset(email: string): boolean {
 export async function createPasswordResetToken(emailRaw: string): Promise<string | null> {
   const email = emailRaw.trim().toLowerCase();
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  // Case-insensitive lookup for resilience with legacy mixed-case records.
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" } },
+  });
   if (!user) return null;
 
   if (!canRequestReset(email)) return null;
@@ -54,7 +57,10 @@ export async function createPasswordResetToken(emailRaw: string): Promise<string
   const plain = randomBytes(32).toString("hex");
   const hashed = hashToken(plain);
 
-  await prisma.verificationToken.deleteMany({ where: { identifier: email } });
+  // Clean up tokens for both normalized and legacy identifier forms.
+  await prisma.verificationToken.deleteMany({
+    where: { identifier: { in: [email, user.email] } },
+  });
   await prisma.verificationToken.create({
     data: {
       identifier: email,

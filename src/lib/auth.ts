@@ -23,28 +23,35 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
+        const email = String(credentials.email).trim().toLowerCase()
+        const password = String(credentials.password)
+
+        // Case-insensitive lookup for resilience with legacy mixed-case records.
+        const user = await prisma.user.findFirst({
+          where: { email: { equals: email, mode: "insensitive" } },
         })
 
         if (!user || !user.password || !user.active) return null
 
         const bcrypt = await import("bcryptjs")
-        const isValid = await bcrypt.compare(
-          credentials.password as string,
-          user.password
-        )
+        const isValid = await bcrypt.compare(password, user.password)
 
         if (!isValid) return null
 
+        const updates: { lastLoginAt: Date; email?: string } = { lastLoginAt: new Date() }
+        // Opportunistically normalize legacy mixed-case emails.
+        if (user.email !== email) {
+          updates.email = email
+        }
+
         await prisma.user.update({
           where: { id: user.id },
-          data: { lastLoginAt: new Date() },
+          data: updates,
         }).catch(() => undefined)
 
         return {
           id: user.id,
-          email: user.email,
+          email,
           name: user.name,
           image: user.image,
           role: user.role,

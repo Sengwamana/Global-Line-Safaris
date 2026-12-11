@@ -19,7 +19,7 @@ export async function loginAction(
   _prev: LoginState | undefined,
   formData: FormData
 ): Promise<LoginState> {
-  const email = String(formData.get("email") ?? "");
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   const redirectTo = sanitizeRedirect(
     String(formData.get("redirectTo") ?? "")

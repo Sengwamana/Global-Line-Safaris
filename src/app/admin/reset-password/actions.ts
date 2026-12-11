@@ -33,19 +33,27 @@ export async function resetPasswordAction(
     return { error: "This password reset link is invalid or has expired. Request a new one." };
   }
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  // Case-insensitive lookup for resilience with legacy mixed-case records.
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" } },
+  });
   if (!user) {
     return { error: "This password reset link is invalid or has expired. Request a new one." };
   }
 
   const bcrypt = await import("bcryptjs");
   const hashed = await bcrypt.hash(password, 12);
-  await prisma.user.update({ where: { email }, data: { password: hashed } }).catch(() => {
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { password: hashed, email },
+  }).catch(() => {
     throw new Error("Failed to update password");
   });
 
   // Invalidate any other outstanding tokens for this account.
-  await prisma.verificationToken.deleteMany({ where: { identifier: email } }).catch(() => undefined);
+  await prisma.verificationToken.deleteMany({
+    where: { identifier: { in: [email, user.email] } },
+  }).catch(() => undefined);
 
   redirect("/admin/login?reset=1");
 }

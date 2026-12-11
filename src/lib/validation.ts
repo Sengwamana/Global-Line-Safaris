@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const emailSchema = z.string().email("Invalid email address").max(255);
+export const emailSchema = z.string().trim().toLowerCase().email("Invalid email address").max(255);
 
 /**
  * Password policy for admin accounts.
