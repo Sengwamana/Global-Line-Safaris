@@ -124,7 +124,7 @@ export default function AdminSeoPage() {
             </div>
             <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50 space-y-1">
               <p className="text-xs text-slate-400 dark:text-slate-500 truncate">
-                https://globallinesafaris.rw/{activePath}
+                https://www.globallinesafaris.rw/{activePath}
               </p>
               <h3 className="text-sm font-semibold text-blue-600 dark:text-blue-400 line-clamp-1">
                 {seo.title || "Global Line Safaris | Rwanda Safaris & East Africa Tours"}

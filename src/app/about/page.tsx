@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AboutPage() {
   const team = await getTeam();
-  const siteUrl = process.env.NEXT_PUBLIC_APP_URL || siteConfig.siteUrl;
+  const siteUrl = siteConfig.siteUrl;
 
   const structuredData = {
     "@context": "https://schema.org",

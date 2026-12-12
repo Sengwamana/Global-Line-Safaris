@@ -35,7 +35,23 @@ export const siteConfig = {
     "Hello Global Line Safaris, I would like to learn more about your safari and tour packages.",
   location: "KG 7 Ave, Kigali, Rwanda",
   hours: "Monday – Friday, 9:00 AM – 5:00 PM",
-  siteUrl: process.env.NEXT_PUBLIC_APP_URL || "https://globallinesafaris.rw",
+  // Resolve the canonical public site URL. Never use a Vercel deployment URL
+  // (e.g. https://global-line-safaris.vercel.app) for SEO-facing metadata,
+  // sitemap or robots — those must point at the real production domain.
+  siteUrl: (() => {
+    const env = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    if (env) {
+      try {
+        const parsed = new URL(env);
+        if (!parsed.hostname.endsWith(".vercel.app")) {
+          return env.replace(/\/$/, "");
+        }
+      } catch {
+        /* ignore malformed NEXT_PUBLIC_APP_URL */
+      }
+    }
+    return "https://www.globallinesafaris.rw";
+  })(),
   bookOnlineUrl: "/plan-your-trip",
   socialLinks: [
     { label: "Facebook", href: "https://facebook.com/globallinesafaris" },

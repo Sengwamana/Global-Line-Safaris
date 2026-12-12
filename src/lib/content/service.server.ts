@@ -569,8 +569,23 @@ export async function buildPageMetadata(
 
   const title = seo?.title || defaults.title;
   const description = seo?.description || defaults.description;
-  const ogImage = seo?.ogImage || undefined;
-  const url = seo?.canonicalUrl || path;
+  const ogImage = seo?.ogImage || "/images/rwanda-hills.jpg";
+  // Always resolve canonical URLs against the configured site host so a stale
+  // or absolute Vercel URL stored in the CMS can never leak into metadata.
+  const rawCanonical = seo?.canonicalUrl || path;
+  const url = rawCanonical.startsWith("http")
+    ? (() => {
+        try {
+          const parsed = new URL(rawCanonical);
+          if (parsed.hostname.endsWith(".vercel.app")) {
+            return `${siteConfig.siteUrl.replace(/\/$/, "")}${parsed.pathname}${parsed.search}`;
+          }
+          return rawCanonical;
+        } catch {
+          return rawCanonical;
+        }
+      })()
+    : rawCanonical;
 
   return {
     title,
@@ -580,17 +595,20 @@ export async function buildPageMetadata(
       title,
       description,
       url,
-      siteName: "Global Line Safaris",
+      siteName: siteConfig.name,
       type: "website",
-      ...(ogImage ? { images: [{ url: ogImage }] } : {}),
+      images: [{ url: ogImage }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      ...(ogImage ? { images: [ogImage] } : {}),
+      images: [ogImage],
     },
-    robots: seo?.indexable === false ? { index: false, follow: false } : undefined,
+    robots:
+      seo?.indexable === false
+        ? { index: false, follow: false }
+        : { index: true, follow: true },
   };
 }
 
